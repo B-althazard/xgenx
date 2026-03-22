@@ -12,19 +12,21 @@ export function extractTokens(fields, schema, rules, emphasis = {}) {
     if (!entry) continue;
     const { field, categoryIndex, fieldIndex } = entry;
     if (fieldId.startsWith('futa_') && fields.futa_enabled !== 'on') continue;
-    const options = field.options || field.colors || [];
-    const values = Array.isArray(rawValue) ? rawValue : [rawValue];
-    values.forEach((value, optionIndex) => {
-      if (value == null || value === '') return;
-      const option = options.find((item) => item.id === value);
+      const options = field.options || field.colors || [];
+      const values = Array.isArray(rawValue) ? rawValue : [rawValue];
+      values.forEach((value) => {
+        if (value == null || value === '') return;
+      const schemaOptionIndex = options.findIndex((item) => item.id === value);
+      const option = options[schemaOptionIndex];
       if (!option || !option.promptValue) return;
       tokens.push({
         fieldId,
+        fieldType: field.type,
         optionId: value,
         rawPromptValue: option.promptValue,
         finalPromptValue: option.promptValue,
         domain: rules.domains[fieldId] || fieldId,
-        sourceOrder: { categoryIndex, fieldIndex, optionIndex },
+        sourceOrder: { categoryIndex, fieldIndex, optionIndex: schemaOptionIndex },
         emphasisLevel: emphasis[option.promptValue] || null,
         status: 'kept',
       });

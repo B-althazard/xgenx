@@ -18,7 +18,7 @@ function resolveRealismMode(state) {
 function buildSinglePrompt(fields, schema, rules, state) {
   const tokens = extractTokens(fields, schema, rules, state.emphasis);
   const normalized = normalizeTokens(tokens, rules);
-  const resolved = resolveTokens(normalized, rules);
+  const resolved = resolveTokens(normalized, rules, fields);
   const settings = { ...state.settings, realismMode: resolveRealismMode(state) };
   const blocks = buildBlocks(resolved, rules, settings);
   const positivePrompt = formatPositivePrompt(blocks, rules);
@@ -36,14 +36,24 @@ function buildSinglePrompt(fields, schema, rules, state) {
 }
 
 function buildMultiPrompt(state, schema, rules) {
+  const summarizeDummy = (result) => {
+    const identity = result.blocks.find((block) => block.id === 'identity')?.items || [];
+    const body = (result.blocks.find((block) => block.id === 'body')?.items || []).slice(0, 2);
+    const face = (result.blocks.find((block) => block.id === 'face')?.items || []).slice(0, 2);
+    const hair = (result.blocks.find((block) => block.id === 'hair')?.items || []).slice(0, 1);
+    const clothing = (result.blocks.find((block) => block.id === 'clothing')?.items || []).slice(0, 1);
+    return [...identity, ...body, ...face, ...hair, ...clothing].map((item) => item.text).join(', ').split(/\s+/).slice(0, 40).join(' ');
+  };
+
   const parts = state.dummies.map((dummy, index) => {
     const result = buildSinglePrompt(dummy.fields, schema, rules, state);
-    const compact = result.keptTokens.filter((token) => ['identity.', 'body.', 'face.', 'hair.', 'clothing.'].some((prefix) => token.domain.startsWith(prefix))).slice(0, 14).map((token) => token.finalPromptValue).join(', ');
+    const compact = summarizeDummy(result);
     return `Dummy ${index + 1} is ${compact}`;
   });
   const shared = buildSinglePrompt(state.dummies[0].fields, schema, rules, state);
   const interaction = [state.multiDummyInteraction.interaction_type, state.multiDummyInteraction.focus, state.multiDummyInteraction.relationship_dynamic, state.multiDummyInteraction.proximity].filter(Boolean).join(', ');
-  const positivePrompt = `photorealistic photography, RAW photo, ${state.dummies.length}girls. ${parts.join('. ')}. They are ${interaction || 'together'}. ${shared.blocks.filter((block) => ['scene', 'lighting', 'camera'].includes(block.id)).map((block) => block.text).join(', ')}`;
+  const sharedTail = shared.blocks.filter((block) => ['scene', 'lighting', 'camera'].includes(block.id)).map((block) => block.text).join(', ');
+  const positivePrompt = `photorealistic photography, RAW photo, ${state.dummies.length}girls. ${parts.join('. ')}. They are ${interaction || 'together'}. ${sharedTail}`;
   const negativePrompt = buildNegativePrompt(state.settings.negativeMode);
   const blocks = [{ id: 'style', text: positivePrompt }];
   const diagnostics = collectMetadata(positivePrompt, blocks, [], [], state.settings);

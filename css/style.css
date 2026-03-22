@@ -276,6 +276,10 @@ button { cursor: pointer; }
   margin-bottom: 6px;
 }
 
+.page-title--center {
+  text-align: center;
+}
+
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -339,6 +343,17 @@ button { cursor: pointer; }
   margin-bottom: var(--space-4);
 }
 
+.ck-category-label {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.dummy-tab-bar--sticky {
+  position: sticky;
+  top: calc(var(--topbar-h) + 104px);
+  z-index: 9;
+}
+
 .word-counter-bar {
   height: 6px;
   border-radius: var(--radius-pill);
@@ -366,6 +381,10 @@ button { cursor: pointer; }
 }
 .accordion__body {
   padding: 0 var(--space-4) var(--space-4);
+}
+
+.ck-form-scroll {
+  touch-action: pan-y;
 }
 
 .option-grid,
@@ -416,6 +435,20 @@ button { cursor: pointer; }
 
 .prompt-panel {
   padding: var(--space-4);
+}
+.prompt-panel--toggleable {
+  position: sticky;
+  top: calc(100vh - 260px - var(--bottombar-h));
+  overflow: hidden;
+}
+.prompt-panel__peek {
+  padding: 0 var(--space-4) var(--space-4);
+}
+.text-prompt--peek {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .prompt-panel__title {
   font-size: 12px;
@@ -499,6 +532,27 @@ button { cursor: pointer; }
   bottom: 68px;
   flex-direction: column;
   align-items: end;
+}
+.fab-actions .fab-action {
+  min-width: 160px;
+  justify-content: flex-start;
+}
+.floating-category-nav {
+  background: rgba(19, 19, 19, 0.68);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  padding: 6px;
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(14px);
+}
+.floating-category-item {
+  max-width: 104px;
+  text-align: center;
+  font-size: 12px;
+}
+.floating-category-item.is-active {
+  min-height: 52px;
+  font-weight: 700;
 }
 
 .modal-overlay,
@@ -597,6 +651,20 @@ button { cursor: pointer; }
 .status-banner--error {
   border-color: rgba(248, 113, 113, 0.45);
   background: rgba(248, 113, 113, 0.1);
+}
+
+.button-row--stack {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+.metric {
+  padding: 14px;
+  border-radius: var(--radius-lg);
+}
+
+.section--compact {
+  padding: 12px;
 }
 
 .desktop-shell {

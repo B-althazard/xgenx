@@ -1,16 +1,26 @@
-import { getState, saveCurrentPreset, setJobState } from '../store.js';
+import { getState, saveCurrentPreset, setJobState, setActiveImageIndex, resetActiveDummy } from '../store.js';
 import { triggerGeneration } from '../bridgeManager.js';
+import { randomizeCurrentDummy } from '../modules/terminal.js';
+
+let positiveOpen = true;
+let negativeOpen = false;
 
 export function renderXgen(container) {
   const state = getState();
   const image = state.xgen.generatedImages[state.xgen.activeImageIndex];
   const metrics = state.promptResult?.diagnostics || {};
+  const canPrev = state.xgen.activeImageIndex < state.xgen.generatedImages.length - 1;
+  const canNext = state.xgen.activeImageIndex > 0;
 
   container.innerHTML = `
     <div class="desktop-shell">
       <div>
         <section class="section image-viewer">
           ${image ? `<img class="viewer-image" src="${image.dataUrl}" alt="Generated result">` : `<div class="empty-state"><h3>No image generated yet</h3><p class="muted">Generate from the current prompt to see your image history here.</p></div>`}
+          <div class="toolbar" style="justify-content:space-between;margin-top:12px;">
+            <button class="button" data-prev-image ${canPrev ? '' : 'disabled'}>← Prev</button>
+            <button class="button" data-next-image ${canNext ? '' : 'disabled'}>Next →</button>
+          </div>
         </section>
         <section class="section">
           <div class="toolbar">
@@ -25,10 +35,10 @@ export function renderXgen(container) {
       </div>
       <aside class="desktop-sticky">
         <section class="prompt-panel">
-          <div class="prompt-panel__title">Positive Prompt</div>
-          <div class="text-prompt">${state.promptResult?.positivePrompt || ''}</div>
-          <div class="prompt-panel__title" style="margin-top:12px;">Negative Prompt</div>
-          <div class="text-negative">${state.promptResult?.negativePrompt || '(empty)'}</div>
+          <button class="accordion__header" data-toggle-positive><strong>Positive Prompt</strong><span>${positiveOpen ? '−' : '+'}</span></button>
+          <div class="accordion__body" ${positiveOpen ? '' : 'hidden'}><div class="text-prompt">${state.promptResult?.positivePrompt || ''}</div></div>
+          <button class="accordion__header" data-toggle-negative><strong>Negative Prompt</strong><span>${negativeOpen ? '−' : '+'}</span></button>
+          <div class="accordion__body" ${negativeOpen ? '' : 'hidden'}><div class="text-negative">${state.promptResult?.negativePrompt || '(empty)'}</div></div>
         </section>
         <section class="section metrics-grid">
           <div class="metric"><strong>${metrics.wordCount || 0}</strong> words</div>
@@ -36,12 +46,15 @@ export function renderXgen(container) {
           <div class="metric"><strong>${state.promptResult?.keptTokens?.length || 0}</strong> items</div>
           <div class="metric"><strong>${state.settings.selectedModel}</strong> model</div>
           <div class="metric"><strong>${state.settings.defaultAspectRatio}</strong> ratio</div>
+          <div class="metric"><strong>${state.settings.selectedModel === 'chroma1-hd' ? 'Medium' : 'Unknown'}</strong> cost</div>
         </section>
         <section class="action-grid">
           <button class="button" data-copy-prompt>Copy to Clipboard</button>
           <button class="button button--primary" data-generate>Generate ▶</button>
           <button class="button" data-back-edit>Back to Edit</button>
           <button class="button" data-save-doll>Save as Doll</button>
+          <button class="button" data-empty-form>Empty Form</button>
+          <button class="button" data-randomize>Randomize</button>
         </section>
         <section class="section bridge-panel ${state.app.bridgeDetected ? '' : 'status-banner--warning'}" style="margin-top:16px;">
           <div><strong>Bridge:</strong> ${state.app.bridgeDetected ? 'Connected' : 'Not detected'}</div>
@@ -59,8 +72,22 @@ export function renderXgen(container) {
     if (!name) return;
     await saveCurrentPreset({ type: 'doll', name });
   };
+  container.querySelector('[data-empty-form]').onclick = () => resetActiveDummy();
+  container.querySelector('[data-randomize]').onclick = () => randomizeCurrentDummy();
+  container.querySelector('[data-toggle-positive]').onclick = () => {
+    positiveOpen = !positiveOpen;
+    renderXgen(container);
+  };
+  container.querySelector('[data-toggle-negative]').onclick = () => {
+    negativeOpen = !negativeOpen;
+    renderXgen(container);
+  };
+  const prev = container.querySelector('[data-prev-image]');
+  if (prev) prev.onclick = () => setActiveImageIndex(Math.min(state.xgen.generatedImages.length - 1, state.xgen.activeImageIndex + 1));
+  const next = container.querySelector('[data-next-image]');
+  if (next) next.onclick = () => setActiveImageIndex(Math.max(0, state.xgen.activeImageIndex - 1));
   container.querySelectorAll('[data-history-index]').forEach((button) => {
-    button.onclick = () => setJobState({ activeImageIndex: Number(button.dataset.historyIndex) });
+    button.onclick = () => setActiveImageIndex(Number(button.dataset.historyIndex));
   });
   const dl = container.querySelector('[data-download-image]');
   if (dl) dl.onclick = () => {

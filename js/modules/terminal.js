@@ -1,4 +1,5 @@
-import { getState, resetActiveDummy, updateField } from '../store.js';
+import { getState, resetActiveDummy, updateField, loadDummyFields } from '../store.js';
+import { showModal } from '../components/modal.js';
 
 function randomChoice(list) {
   return list[Math.floor(Math.random() * list.length)];
@@ -24,10 +25,36 @@ export function randomizeCurrentDummy() {
   });
 }
 
+function openPresetBrowser() {
+  const state = getState();
+  const cards = [...state.defaultDummies, ...(state.savedPresets || [])].map((preset) => `
+    <button class="select-card" data-browser-preset="${preset.id}">
+      <div class="select-card__media">${preset.name.slice(0, 2).toUpperCase()}</div>
+      <div class="select-card__footer">${preset.name}</div>
+    </button>
+  `).join('');
+  const { modal } = showModal(`
+    <div class="section">
+      <div class="section__label">Dummies / Dolls</div>
+      <div class="overview-grid">${cards}</div>
+      <div class="button-row" style="margin-top:16px;"><button class="button" data-close-modal>Close</button></div>
+    </div>
+  `);
+  modal.querySelectorAll('[data-browser-preset]').forEach((button) => {
+    button.onclick = () => {
+      const preset = [...state.defaultDummies, ...(state.savedPresets || [])].find((item) => item.id === button.dataset.browserPreset);
+      if (!preset) return;
+      loadDummyFields(preset);
+      window.location.hash = '#creation-kit';
+    };
+  });
+}
+
 export function getFabActions() {
   return [
     { id: 'reset', label: 'Reset All', action: () => resetActiveDummy() },
     { id: 'randomize', label: 'Randomize', action: () => randomizeCurrentDummy() },
+    { id: 'presets', label: 'Dummies / Dolls', action: () => openPresetBrowser() },
     { id: 'home', label: 'Home', action: () => { window.location.hash = '#home'; } },
     { id: 'create', label: 'CK', action: () => { window.location.hash = '#creation-kit'; } },
     { id: 'xgen', label: 'xGEN', action: () => { window.location.hash = '#xgen'; } },

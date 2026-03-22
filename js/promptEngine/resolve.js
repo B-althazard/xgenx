@@ -3,8 +3,38 @@ function drop(token, reason) {
   token.resolution = reason;
 }
 
-export function resolveTokens(tokens, rules) {
+function ruleMatches(rule, fields) {
+  const all = rule.whenAll || [];
+  const exists = rule.whenExists || [];
+  const allMatched = all.every((condition) => {
+    const value = fields[condition.fieldId];
+    if (Object.prototype.hasOwnProperty.call(condition, 'equals')) return value === condition.equals;
+    if (Object.prototype.hasOwnProperty.call(condition, 'notEquals')) return value !== condition.notEquals;
+    return false;
+  });
+  const existsMatched = exists.every((fieldId) => {
+    const value = fields[fieldId];
+    return Array.isArray(value) ? value.length > 0 : value != null && value !== '';
+  });
+  return allMatched && existsMatched;
+}
+
+function domainMatches(token, domains = [], prefixes = []) {
+  return domains.includes(token.domain) || prefixes.some((prefix) => token.domain.startsWith(prefix));
+}
+
+export function resolveTokens(tokens, rules, fields = {}) {
   const resolved = tokens.map((token) => ({ ...token }));
+
+  for (const rule of rules.conflicts?.rules || []) {
+    if (!ruleMatches(rule, fields)) continue;
+    resolved.forEach((token) => {
+      if (rule.exceptDomains?.includes(token.domain)) return;
+      if (domainMatches(token, rule.dropDomains || [], rule.dropPrefixes || [])) {
+        drop(token, rule.id);
+      }
+    });
+  }
 
   const byDomain = new Map();
   resolved.forEach((token) => {
@@ -14,43 +44,25 @@ export function resolveTokens(tokens, rules) {
 
   for (const [domain, list] of byDomain.entries()) {
     if (list.length > 1 && !domain.endsWith('.style') && !domain.endsWith('.detail') && !domain.endsWith('.state') && !domain.includes('effects') && !domain.includes('color')) {
-      list.slice(0, -1).forEach((token) => drop(token, 'single-select dominance'));
+      const winner = [...list].sort((a, b) => b.sourceOrder.optionIndex - a.sourceOrder.optionIndex)[0];
+      list.filter((token) => token !== winner).forEach((token) => drop(token, 'single-select dominance'));
     }
   }
 
+  for (const [domain, order] of Object.entries(rules.dominance?.ladders || {})) {
+    const list = resolved.filter((token) => token.domain === domain && token.status !== 'dropped');
+    if (list.length < 2) continue;
+    const winner = [...list].sort((a, b) => order.indexOf(b.optionId) - order.indexOf(a.optionId))[0];
+    list.filter((token) => token !== winner).forEach((token) => drop(token, `${domain} ladder`));
+  }
+
   const present = (needle) => resolved.find((token) => token.status !== 'dropped' && token.canonicalValue.includes(needle));
-  if (present('no makeup')) {
-    resolved.forEach((token) => {
-      if (token.domain.startsWith('makeup.') && token.domain !== 'makeup.foundation') drop(token, 'no makeup conflict');
-    });
-  }
-  if (present('bare lips')) {
-    resolved.forEach((token) => {
-      if (token.domain === 'makeup.lips.color') drop(token, 'bare lips conflict');
-    });
-  }
-  const completeOutfit = resolved.find((token) => token.domain === 'clothing.complete' && token.status !== 'dropped');
-  if (completeOutfit) {
-    resolved.forEach((token) => {
-      if (token.domain.startsWith('clothing.upper.') || token.domain.startsWith('clothing.lower.')) drop(token, 'complete outfit conflict');
-      if (completeOutfit.canonicalValue === 'nude' && ['clothing.legwear', 'clothing.footwear'].includes(token.domain)) drop(token, 'nude conflict');
-      if (completeOutfit.canonicalValue === 'nude' && token.domain === 'clothing.accessories') drop(token, 'nude accessories conflict');
-    });
-  }
-  if (present('wet skin') && present('dewy skin')) {
-    resolved.forEach((token) => {
-      if (token.canonicalValue === 'dewy skin') drop(token, 'redundancy wet skin > dewy skin');
-    });
-  }
-  if (present('graphic eyeliner') && present('eyeliner')) {
-    resolved.forEach((token) => {
-      if (token.canonicalValue === 'eyeliner') drop(token, 'redundancy graphic eyeliner > eyeliner');
-    });
-  }
-  if (present('glowing skin') && present('highlighter')) {
-    resolved.forEach((token) => {
-      if (token.canonicalValue === 'highlighter') drop(token, 'redundancy glowing skin > highlighter');
-    });
+  for (const pair of rules.redundancy?.pairs || []) {
+    if (present(pair.winner) && present(pair.loser)) {
+      resolved.forEach((token) => {
+        if (token.canonicalValue === pair.loser) drop(token, `${pair.winner} > ${pair.loser}`);
+      });
+    }
   }
   if ((present('freckles') || present('scars') || present('stretch marks') || present('visible veins')) && present('smooth flawless skin')) {
     resolved.forEach((token) => {
@@ -65,11 +77,6 @@ export function resolveTokens(tokens, rules) {
   if ((present('fully erect throbbing cock') || present('throbbing hard cock')) && present('flaccid soft cock')) {
     resolved.forEach((token) => {
       if (token.canonicalValue === 'flaccid soft cock') drop(token, 'contradictory futa logic');
-    });
-  }
-  if (present('huge breasts')) {
-    resolved.forEach((token) => {
-      if (token.canonicalValue === 'large breasts') drop(token, 'dominance huge > large');
     });
   }
 

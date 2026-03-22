@@ -1,7 +1,12 @@
 function moveEmphasisEarlier(items) {
-  const strong = items.filter((item) => item.emphasisLevel === 'high');
-  const rest = items.filter((item) => item.emphasisLevel !== 'high');
-  return [...strong, ...rest];
+  const ordered = [...items];
+  for (let index = 0; index < ordered.length; index += 1) {
+    if (ordered[index].emphasisLevel === 'high') {
+      const [item] = ordered.splice(index, 1);
+      ordered.splice(Math.max(0, index - 2), 0, item);
+    }
+  }
+  return ordered;
 }
 
 function mergeIdentity(values) {
@@ -56,6 +61,17 @@ export function buildBlocks(tokens, rules, settings) {
     else if (domain.startsWith('multi.')) groupMap.multi.push(token);
   });
 
+  const sortByDomainOrder = (items, blockId) => {
+    const order = rules.ordering?.domainOrder?.[blockId] || [];
+    return [...items].sort((a, b) => {
+      const ai = order.indexOf(a.domain);
+      const bi = order.indexOf(b.domain);
+      return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi) || a.sourceOrder.categoryIndex - b.sourceOrder.categoryIndex || a.sourceOrder.fieldIndex - b.sourceOrder.fieldIndex;
+    });
+  };
+
+  const buildBlock = (id, items) => ({ id, items, text: items.map((item) => item.text).filter(Boolean).join(', ') });
+
   const opener = {
     studio: 'professional studio photograph, photorealistic photography, RAW photo',
     social: 'candid amateur photograph, posted on social media, photorealistic photography, RAW photo',
@@ -64,23 +80,38 @@ export function buildBlocks(tokens, rules, settings) {
   };
   const styleText = opener[settings.realismMode] || opener.auto;
 
+  const identityItems = mergeIdentity(moveEmphasisEarlier(sortByDomainOrder(groupMap.identity, 'identity'))).map((text) => ({ domain: 'identity.ethnicity', text }));
+  const bodyItems = sortByDomainOrder(groupMap.body, 'body').map((item) => ({ domain: item.domain, text: item.finalPromptValue }));
+  const faceItems = [
+    ...mergeEyes(sortByDomainOrder(groupMap.face, 'face')).map((text) => ({ domain: 'face.eyes.shape', text })),
+    ...sortByDomainOrder(groupMap.face.filter((item) => !['face.eyes.shape', 'face.eyes.color'].includes(item.domain)), 'face').map((item) => ({ domain: item.domain, text: item.finalPromptValue })),
+  ];
+  const hairItems = mergeHair(moveEmphasisEarlier(sortByDomainOrder(groupMap.hair, 'hair'))).map((text) => ({ domain: 'hair.color', text }));
+  const makeupItems = sortByDomainOrder(groupMap.makeup, 'makeup').map((item) => ({ domain: item.domain, text: item.finalPromptValue }));
+  const clothingItems = [
+    ...groupMap.clothing.filter((item) => item.domain === 'clothing.complete').map((item) => ({ domain: item.domain, text: item.finalPromptValue })),
+    ...mergeClothing('clothing.upper', sortByDomainOrder(groupMap.clothing, 'clothing')).map((text) => ({ domain: 'clothing.upper.type', text })),
+    ...mergeClothing('clothing.lower', sortByDomainOrder(groupMap.clothing, 'clothing')).map((text) => ({ domain: 'clothing.lower.type', text })),
+    ...sortByDomainOrder(groupMap.clothing.filter((item) => ['clothing.legwear', 'clothing.footwear', 'clothing.accessories'].includes(item.domain)), 'clothing').map((item) => ({ domain: item.domain, text: item.finalPromptValue })),
+  ];
+  const sceneItems = sortByDomainOrder(groupMap.scene, 'scene').map((item) => ({ domain: item.domain, text: item.finalPromptValue }));
+  const lightingItems = sortByDomainOrder(groupMap.lighting, 'lighting').map((item) => ({ domain: item.domain, text: item.finalPromptValue }));
+  const cameraItems = sortByDomainOrder(groupMap.camera, 'camera').map((item) => ({ domain: item.domain, text: item.finalPromptValue }));
+  const poseItems = sortByDomainOrder(groupMap.pose, 'pose').map((item) => ({ domain: item.domain, text: item.finalPromptValue }));
+  const multiItems = sortByDomainOrder(groupMap.multi, 'multi').map((item) => ({ domain: item.domain, text: item.finalPromptValue }));
+
   return [
-    { id: 'style', text: styleText },
-    { id: 'identity', text: mergeIdentity(moveEmphasisEarlier(groupMap.identity)).join(', ') },
-    { id: 'body', text: moveEmphasisEarlier(groupMap.body).map((item) => item.finalPromptValue).join(', ') },
-    { id: 'face', text: [...mergeEyes(groupMap.face), ...moveEmphasisEarlier(groupMap.face).filter((item) => !['face.eyes.shape', 'face.eyes.color'].includes(item.domain)).map((item) => item.finalPromptValue)].filter(Boolean).join(', ') },
-    { id: 'hair', text: mergeHair(moveEmphasisEarlier(groupMap.hair)).join(', ') },
-    { id: 'makeup', text: moveEmphasisEarlier(groupMap.makeup).map((item) => item.finalPromptValue).join(', ') },
-    { id: 'clothing', text: [
-      groupMap.clothing.find((item) => item.domain === 'clothing.complete')?.finalPromptValue,
-      ...mergeClothing('clothing.upper', groupMap.clothing),
-      ...mergeClothing('clothing.lower', groupMap.clothing),
-      ...groupMap.clothing.filter((item) => ['clothing.legwear', 'clothing.footwear', 'clothing.accessories'].includes(item.domain)).map((item) => item.finalPromptValue),
-    ].filter(Boolean).join(', ') },
-    { id: 'scene', text: moveEmphasisEarlier(groupMap.scene).map((item) => item.finalPromptValue).join(', ') },
-    { id: 'lighting', text: moveEmphasisEarlier(groupMap.lighting).map((item) => item.finalPromptValue).join(', ') },
-    { id: 'camera', text: moveEmphasisEarlier(groupMap.camera).map((item) => item.finalPromptValue).join(', ') },
-    { id: 'pose', text: moveEmphasisEarlier(groupMap.pose).map((item) => item.finalPromptValue).join(', ') },
-    { id: 'multi', text: moveEmphasisEarlier(groupMap.multi).map((item) => item.finalPromptValue).join(', ') },
+    buildBlock('style', [{ domain: 'style.opener', text: styleText }]),
+    buildBlock('identity', identityItems),
+    buildBlock('body', bodyItems),
+    buildBlock('face', faceItems),
+    buildBlock('hair', hairItems),
+    buildBlock('makeup', makeupItems),
+    buildBlock('clothing', clothingItems),
+    buildBlock('scene', sceneItems),
+    buildBlock('lighting', lightingItems),
+    buildBlock('camera', cameraItems),
+    buildBlock('pose', poseItems),
+    buildBlock('multi', multiItems),
   ].filter((block) => block.text);
 }

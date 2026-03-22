@@ -1,8 +1,9 @@
 import { renderAccordion, bindAccordions } from './accordion.js';
 import { renderSwatch } from './colorSwatch.js';
 import { renderImageCard } from './imageCard.js';
-import { getState, updateField, toggleLockField, setEmphasis } from '../store.js';
+import { getState, updateField, updateMultiDummyField, toggleLockField, setEmphasis } from '../store.js';
 import { showModal } from './modal.js';
+import { getCreationKitCategories, normalizeCategoryId } from '../constants/categories.js';
 
 function ensureArray(value) {
   if (Array.isArray(value)) return value;
@@ -48,27 +49,50 @@ function renderField(field, value) {
   return `<div class="${isSwatch ? 'swatch-grid' : 'option-grid'}" data-field-id="${field.id}" data-multi="${field.type === 'multi-select' || field.multiSelect ? 'true' : 'false'}">${optionsHtml}</div>`;
 }
 
+function bindLongPress(button, callback) {
+  let timer = null;
+  const clear = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+  };
+  button.addEventListener('pointerdown', () => {
+    clear();
+    timer = setTimeout(() => callback(), 450);
+  });
+  button.addEventListener('pointerup', clear);
+  button.addEventListener('pointerleave', clear);
+  button.addEventListener('pointercancel', clear);
+  button.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+    callback();
+  });
+}
+
 export function renderForm(container) {
   const state = getState();
   const dummy = state.dummies[state.activeDummyIndex];
-  const categories = state.schema.categories.filter((category) => category.id !== 'quality' && category.id !== 'multi_dummy');
-  const routeMap = ['identity', 'physique', 'bust', 'lower_body', 'nsfw_body', 'futa', 'face', 'hair', 'makeup', 'clothing', 'location', 'lighting', 'camera', 'posing', 'actions'];
-  const activeKey = state.app.currentCategory || 'identity';
-  const activeCategoryId = routeMap.includes(activeKey) ? activeKey : 'identity';
-  const visible = categories.filter((category) => {
-    if (category.id === 'futa') return dummy.fields.futa_enabled === 'on' || state.characterType === 'futa';
-    return true;
+  const schemaCategories = new Map(state.schema.categories.map((category) => [category.id, category]));
+  const ckCategories = getCreationKitCategories(state);
+  const activeCategoryId = normalizeCategoryId(state.app.currentCategory, state);
+  const categoryGroup = ckCategories.find((item) => item.id === activeCategoryId) || ckCategories[0];
+  const fields = categoryGroup.schemaIds.flatMap((schemaId) => {
+    const category = schemaCategories.get(schemaId);
+    if (!category) return [];
+    if (schemaId === 'futa' && !(dummy.fields.futa_enabled === 'on' || state.characterType === 'futa')) {
+      return category.fields.filter((field) => field.id === 'futa_enabled');
+    }
+    return category.fields;
   });
-  const category = visible.find((item) => item.id === activeCategoryId) || visible[0];
 
   container.innerHTML = `
-    <div class="section sticky-bar"><div class="page-title" style="text-align:center;">${category.label}</div></div>
-    ${category.fields.map((field) => renderAccordion({
+    <div class="ck-form-scroll" data-swipe-surface>
+      ${fields.map((field) => renderAccordion({
       title: field.label,
-      body: renderField(field, dummy.fields[field.id]),
+      body: renderField(field, categoryGroup.id === 'multi-dummy' ? state.multiDummyInteraction[field.id] : dummy.fields[field.id]),
       locked: dummy.lockedFields.includes(field.id),
       open: false,
-    })).join('')}
+      })).join('')}
+    </div>
   `;
 
   bindAccordions(container, {
@@ -80,26 +104,29 @@ export function renderForm(container) {
     },
   });
 
-  category.fields.forEach((field) => {
+  fields.forEach((field) => {
     const fieldNode = container.querySelector(`[data-field-id="${field.id}"]`);
     if (!fieldNode) return;
     fieldNode.querySelectorAll('[data-option-id]').forEach((button) => {
       const optionId = button.dataset.optionId;
       button.onclick = () => {
         const current = dummy.fields[field.id];
+        const currentValue = categoryGroup.id === 'multi-dummy' ? state.multiDummyInteraction[field.id] : current;
         if (field.type === 'multi-select' || field.multiSelect) {
-          const values = ensureArray(current);
+          const values = ensureArray(currentValue);
           const next = values.includes(optionId) ? values.filter((value) => value !== optionId) : [...values, optionId];
-          updateField(field.id, next);
+          if (categoryGroup.id === 'multi-dummy') updateMultiDummyField(field.id, next);
+          else updateField(field.id, next);
         } else {
-          updateField(field.id, current === optionId ? null : optionId);
+          const next = currentValue === optionId ? null : optionId;
+          if (categoryGroup.id === 'multi-dummy') updateMultiDummyField(field.id, next);
+          else updateField(field.id, next);
         }
       };
-      button.oncontextmenu = (event) => {
-        event.preventDefault();
+      bindLongPress(button, () => {
         const option = (field.options || field.colors || []).find((item) => item.id === optionId);
         detailModal(field, option);
-      };
+      });
     });
   });
 }

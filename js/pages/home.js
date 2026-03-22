@@ -1,16 +1,16 @@
-import { getState, addDummy } from '../store.js';
+import { getState } from '../store.js';
 import { renderPresetCard, bindPresetSection } from '../modules/presets.js';
 
 export function renderHome(container) {
   const state = getState();
   const defaultCards = state.defaultDummies.map((preset) => renderPresetCard(preset, [
     `<button class="small-button" data-load-preset="${preset.id}">Use</button>`,
-    `<button class="small-button" data-load-preset="${preset.id}">Save As...</button>`,
+    `<button class="small-button" data-save-default-preset="${preset.id}">Save As...</button>`,
   ])).join('');
   const savedCards = (state.savedPresets || []).length
     ? state.savedPresets.map((preset) => renderPresetCard(preset, [
         `<button class="small-button" data-load-preset="${preset.id}">Use</button>`,
-        `<button class="small-button" data-delete-preset="${preset.id}">Delete</button>`,
+        `<button class="small-button" data-open-preset-menu="${preset.id}">•••</button>`,
       ])).join('')
     : `<div class="empty-state"><h3>No Dolls yet</h3><p class="muted">Save a configured dummy from Creation Kit or xGEN.</p></div>`;
 
@@ -31,13 +31,9 @@ export function renderHome(container) {
       <section class="section hero-card">
         <div class="page-title">Ready to xGEN your Doll?</div>
         <p class="muted">Start a fresh dummy or load one of the built-in archetypes into the Creation Kit.</p>
-        <button class="button button--primary" data-start-build>xGEN your Doll</button>
+        <button class="button button--primary" data-start-fresh-dummy>xGEN your Doll</button>
       </section>
     </div>
   `;
   bindPresetSection(container);
-  container.querySelector('[data-start-build]').onclick = () => {
-    addDummy();
-    window.location.hash = '#creation-kit';
-  };
 }

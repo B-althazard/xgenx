@@ -27,16 +27,29 @@ export function openSettings() {
   const { modal } = showModal(`
     <div class="settings-sheet">
       <div class="section__label">Settings</div>
+      <h2>Appearance</h2>
       <div class="field-grid">
         <label>Theme<select data-setting="theme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
-        <label>Default Model<select data-setting="selectedModel"><option value="chroma1-hd">Chroma1-HD</option></select></label>
-        <label>Aspect Ratio<select data-setting="defaultAspectRatio"><option>2:3</option><option>1:1</option><option>3:2</option></select></label>
-        <label>Realism Mode<select data-setting="realismMode"><option value="auto">Auto</option><option value="studio">Studio</option><option value="social">Social / Amateur</option><option value="editorial">Editorial</option></select></label>
-        <label>Negative Mode<select data-setting="negativeMode"><option value="none">None</option><option value="minimal">Minimal</option><option value="repair">Repair</option></select></label>
       </div>
-      <div class="section status-banner ${state.app.bridgeDetected ? '' : 'status-banner--warning'}" style="margin-top:16px;">
-        <div>UserScript status: ${state.app.bridgeDetected ? 'Connected' : 'Not detected'}</div>
-        <button class="button" data-open-bridge>Open Bridge Guide</button>
+      <h2>Generation</h2>
+      <div class="field-grid">
+        <label>Default Model<select data-setting="selectedModel"><option value="chroma1-hd">Chroma1-HD</option></select></label>
+        <label>Default Aspect Ratio<select data-setting="defaultAspectRatio"><option>2:3</option><option>1:1</option><option>3:2</option></select></label>
+        <label>Realism Mode<select data-setting="realismMode"><option value="auto">Auto</option><option value="studio">Studio</option><option value="social">Social / Amateur</option><option value="editorial">Editorial</option></select></label>
+        <label>Negative Prompt Mode<select data-setting="negativeMode"><option value="none">None</option><option value="minimal">Minimal</option><option value="repair">Repair</option></select></label>
+      </div>
+      <h2>Form Data</h2>
+      <div class="field-grid">
+        <label>Enable Addon File<select data-setting="addonEnabled"><option value="true">On</option><option value="false" selected>Off</option></select></label>
+      </div>
+      <h2>Bridge</h2>
+      <div class="section status-banner ${state.app.bridgeDetected ? '' : 'status-banner--warning'}">
+        <div>UserScript status: ${state.app.bridgeDetected ? '✓ Connected' : '⚠ Not detected'}</div>
+        <button class="button" data-open-bridge>Open Bridge Install Guide</button>
+      </div>
+      <h2>Advanced</h2>
+      <div class="button-row">
+        <button class="button" data-reset-all>Reset All Local Data</button>
       </div>
       <div class="button-row" style="margin-top:16px;">
         <button class="button" data-close-modal>Close</button>

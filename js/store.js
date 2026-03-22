@@ -187,6 +187,12 @@ export function updateField(fieldId, value, dummyIndex = state.activeDummyIndex)
   notify();
 }
 
+export function updateMultiDummyField(fieldId, value) {
+  snapshotUndo();
+  state.multiDummyInteraction[fieldId] = value;
+  notify();
+}
+
 function enforceFieldRules(fields, fieldId) {
   if (fieldId === 'foundation' && fields.foundation === 'none') {
     fields.eye_makeup = [];
@@ -238,6 +244,51 @@ export function removeDummy(index) {
   state.dummies.splice(index, 1);
   state.activeDummyIndex = Math.max(0, Math.min(state.activeDummyIndex, state.dummies.length - 1));
   notify();
+}
+
+export function duplicateDummy(index = state.activeDummyIndex) {
+  if (state.dummies.length >= 3) return;
+  snapshotUndo();
+  const source = state.dummies[index];
+  const clone = {
+    id: crypto.randomUUID(),
+    name: `${source.name} Copy`.slice(0, 32),
+    fields: structuredClone(source.fields),
+    lockedFields: structuredClone(source.lockedFields),
+    referencePhotoId: source.referencePhotoId,
+  };
+  state.dummies.splice(index + 1, 0, clone);
+  state.activeDummyIndex = index + 1;
+  notify();
+}
+
+export function replaceWithFreshDummy() {
+  snapshotUndo();
+  state.dummies = [{ ...defaultDummy(), name: 'Dummy 1' }];
+  state.activeDummyIndex = 0;
+  state.multiDummyInteraction = {
+    interaction_type: null,
+    focus: null,
+    relationship_dynamic: null,
+    proximity: null,
+    number_of_people: null,
+  };
+  notify();
+}
+
+export function setActiveImageIndex(index) {
+  state.xgen.activeImageIndex = index;
+  notify();
+}
+
+export async function savePresetPayload(payload) {
+  await savePreset({
+    id: crypto.randomUUID(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    ...payload,
+  });
+  await refreshPresets();
 }
 
 export function renameDummy(index, name) {

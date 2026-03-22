@@ -1,5 +1,7 @@
 import { getState } from '../store.js';
 import { getFabActions } from '../modules/terminal.js';
+import { getCategoryWindow } from '../constants/categories.js';
+import { showModal } from './modal.js';
 
 let expanded = false;
 
@@ -7,14 +9,12 @@ export function renderFab() {
   const container = document.getElementById('fab-container');
   const state = getState();
   const actions = getFabActions();
-  const categoryIds = ['identity', 'physique', 'bust', 'face', 'hair', 'makeup', 'clothing', 'location', 'lighting', 'camera', 'posing', 'actions'];
-  const active = state.app.currentCategory || 'identity';
-  const activeIndex = Math.max(0, categoryIds.indexOf(active));
-  const triplet = [categoryIds[activeIndex - 1] || categoryIds.at(-1), categoryIds[activeIndex], categoryIds[activeIndex + 1] || categoryIds[0]];
+  const { categories, prev, current, next } = getCategoryWindow(state.app.currentCategory, state);
+  const triplet = [prev, current, next];
 
   const nav = state.app.currentPage === 'creationKit' ? `
     <div class="floating-category-nav">
-      ${triplet.map((id, index) => `<button class="floating-category-item ${index === 1 ? 'is-active' : ''}" data-category-nav="${id}">${labelFor(id)}</button>`).join('')}
+      ${triplet.map((item, index) => `<button class="floating-category-item ${index === 1 ? 'is-active' : ''}" data-category-nav="${item.id}">${labelFor(item)}</button>`).join('')}
     </div>
   ` : '';
 
@@ -41,14 +41,23 @@ export function renderFab() {
   });
   container.querySelectorAll('[data-category-nav]').forEach((button) => {
     button.onclick = () => {
-      window.dispatchEvent(new CustomEvent('xgen:set-category', { detail: { categoryId: button.dataset.categoryNav } }));
+      const categoryId = button.dataset.categoryNav;
+      if (categoryId === current.id) {
+        const cards = categories.map((item) => `<button class="select-card" data-jump-category="${item.id}"><div class="select-card__media">◈</div><div class="select-card__footer">${item.label}</div></button>`).join('');
+        const { modal } = showModal(`<div class="section"><div class="section__label">Category Overview</div><div class="overview-grid">${cards}</div><div class="button-row" style="margin-top:16px;"><button class="button" data-close-modal>Close</button></div></div>`);
+        modal.querySelectorAll('[data-jump-category]').forEach((card) => {
+          card.onclick = () => window.dispatchEvent(new CustomEvent('xgen:set-category', { detail: { categoryId: card.dataset.jumpCategory } }));
+        });
+        return;
+      }
+      window.dispatchEvent(new CustomEvent('xgen:set-category', { detail: { categoryId } }));
     };
   });
 }
 
 function labelFor(id) {
   const map = {
-    identity: 'Identity', physique: 'Physique', bust: 'Bust', face: 'Face', hair: 'Hair', makeup: 'Makeup', clothing: 'Clothing', location: 'Location', lighting: 'Lighting', camera: 'Camera', posing: 'Pose', actions: 'Action',
+    identity: 'Identity', physique: 'Physique', bust: 'Bust', 'lower-body': 'Lower Body', face: 'Face', hair: 'Hair', makeup: 'Makeup', clothing: 'Clothing', location: 'Location', lighting: 'Lighting', camera: 'Camera', posing: 'Posing', 'multi-dummy': 'Multi',
   };
-  return map[id] || id;
+  return map[id.id || id] || id.label || id;
 }

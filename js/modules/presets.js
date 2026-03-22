@@ -1,7 +1,34 @@
-import { getState, loadDummyFields, saveCurrentPreset, deletePreset } from '../store.js';
+import { getState, loadDummyFields, saveCurrentPreset, savePresetPayload, deletePreset, replaceWithFreshDummy } from '../store.js';
+import { showModal } from '../components/modal.js';
 
 function placeholderEmoji(name) {
   return name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase();
+}
+
+function openSavedPresetMenu(preset) {
+  const { modal } = showModal(`
+    <div class="section">
+      <div class="section__label">Saved Preset</div>
+      <h2>${preset.name}</h2>
+      <div class="button-row button-row--stack">
+        <button class="button" data-menu-use>Use</button>
+        <button class="button" data-menu-edit>Edit</button>
+        <button class="button" data-menu-delete>Delete</button>
+        <button class="button" data-close-modal>Close</button>
+      </div>
+    </div>
+  `);
+  modal.querySelector('[data-menu-use]').onclick = () => {
+    loadDummyFields(preset);
+    window.location.hash = '#creation-kit';
+  };
+  modal.querySelector('[data-menu-edit]').onclick = () => {
+    loadDummyFields(preset);
+    window.location.hash = '#creation-kit';
+  };
+  modal.querySelector('[data-menu-delete]').onclick = async () => {
+    await deletePreset(preset.id);
+  };
 }
 
 export function renderPresetCard(preset, actions = []) {
@@ -19,6 +46,36 @@ export function renderPresetCard(preset, actions = []) {
   `;
 }
 
+function openSaveAsModal(preset) {
+  const { modal } = showModal(`
+    <div class="section">
+      <div class="section__label">Save As</div>
+      <h2>${preset.name}</h2>
+      <p class="muted">Save this preset as a Doll or Mannequin.</p>
+      <div class="button-row button-row--stack">
+        <button class="button" data-save-preset-type="doll">Save as Doll</button>
+        <button class="button" data-save-preset-type="mannequin">Save as Mannequin</button>
+        <button class="button" data-close-modal>Cancel</button>
+      </div>
+    </div>
+  `);
+  modal.querySelectorAll('[data-save-preset-type]').forEach((button) => {
+    button.onclick = async () => {
+      const type = button.dataset.savePresetType;
+      const name = prompt(`Name this ${type}:`, preset.name);
+      if (!name) return;
+      await savePresetPayload({
+        type,
+        name,
+        characterType: 'female',
+        fields: structuredClone(preset.fields || {}),
+        lockedFields: type === 'mannequin' ? Object.keys(preset.fields || {}) : [],
+        referencePhotoId: preset.referencePhotoId || null,
+      });
+    };
+  });
+}
+
 export function bindPresetSection(scope) {
   scope.querySelectorAll('[data-load-preset]').forEach((button) => {
     button.onclick = () => {
@@ -30,9 +87,23 @@ export function bindPresetSection(scope) {
       window.location.hash = '#creation-kit';
     };
   });
+  scope.querySelectorAll('[data-save-default-preset]').forEach((button) => {
+    button.onclick = () => {
+      const state = getState();
+      const preset = state.defaultDummies.find((item) => item.id === button.dataset.saveDefaultPreset);
+      if (preset) openSaveAsModal(preset);
+    };
+  });
   scope.querySelectorAll('[data-delete-preset]').forEach((button) => {
     button.onclick = async () => {
       await deletePreset(button.dataset.deletePreset);
+    };
+  });
+  scope.querySelectorAll('[data-open-preset-menu]').forEach((button) => {
+    button.onclick = () => {
+      const state = getState();
+      const preset = (state.savedPresets || []).find((item) => item.id === button.dataset.openPresetMenu);
+      if (preset) openSavedPresetMenu(preset);
     };
   });
   scope.querySelectorAll('[data-save-current]').forEach((button) => {
@@ -41,6 +112,12 @@ export function bindPresetSection(scope) {
       const name = prompt(`Name this ${type}:`, 'New Doll');
       if (!name) return;
       await saveCurrentPreset({ type, name });
+    };
+  });
+  scope.querySelectorAll('[data-start-fresh-dummy]').forEach((button) => {
+    button.onclick = () => {
+      replaceWithFreshDummy();
+      window.location.hash = '#creation-kit';
     };
   });
 }

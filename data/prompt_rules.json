@@ -73,10 +73,10 @@
     "expression": "pose.expression",
     "eye_contact": "pose.eye_contact",
     "mood": "pose.mood",
-    "solo_action": "actions.solo",
-    "sexual_position": "actions.position",
-    "oral_action": "actions.oral",
-    "cum_action": "actions.cum",
+    "solo_action": "pose.solo_action",
+    "sexual_position": "pose.sexual_position",
+    "oral_action": "pose.oral_action",
+    "cum_action": "pose.cum_action",
     "interaction_type": "multi.interaction",
     "focus": "multi.focus",
     "relationship_dynamic": "multi.relationship",
@@ -84,14 +84,55 @@
     "number_of_people": "multi.count"
   },
   "ordering": {
-    "blockOrder": ["style", "identity", "body", "face", "hair", "makeup", "clothing", "scene", "lighting", "camera", "pose", "multi"]
+    "blockOrder": ["style", "identity", "body", "face", "hair", "makeup", "clothing", "scene", "lighting", "camera", "pose", "multi"],
+    "domainOrder": {
+      "identity": ["identity.ethnicity", "identity.age"],
+      "body": ["body.silhouette", "body.height", "body.skin.tone", "body.skin.detail", "body.bust.size", "body.bust.shape", "body.bust.nipples", "body.bust.state", "body.lower.waist", "body.lower.hips", "body.lower.ass", "body.lower.legs", "body.genital.pussy.style", "body.genital.pussy.state", "body.genital.futa.enabled", "body.genital.futa.size", "body.genital.futa.shape", "body.genital.futa.cut", "body.genital.futa.state", "body.genital.futa.cum", "body.genital.futa.balls", "body.genital.futa.pussy"],
+      "face": ["face.shape", "face.eyes.shape", "face.eyes.color", "face.eyebrows", "face.nose.shape", "face.nose.bridge", "face.nose.nostrils", "face.nose.tip", "face.lips.shape"],
+      "hair": ["hair.color", "hair.length", "hair.style"],
+      "makeup": ["makeup.foundation", "makeup.eyes.style", "makeup.eyes.color", "makeup.eyes.lashes", "makeup.lips.finish", "makeup.lips.color", "makeup.effects"],
+      "clothing": ["clothing.complete", "clothing.upper.color", "clothing.upper.style", "clothing.upper.type", "clothing.lower.color", "clothing.lower.style", "clothing.lower.type", "clothing.legwear", "clothing.footwear", "clothing.accessories"],
+      "scene": ["scene.location", "scene.type", "scene.background", "scene.time"],
+      "lighting": ["lighting.primary", "lighting.color", "lighting.effects"],
+      "camera": ["camera.framing", "camera.lens", "camera.angle", "camera.depth"],
+      "pose": ["pose.body", "pose.expression", "pose.eye_contact", "pose.mood", "pose.solo_action", "pose.sexual_position", "pose.oral_action", "pose.cum_action"],
+      "multi": ["multi.interaction", "multi.focus", "multi.relationship", "multi.proximity", "multi.count"]
+    }
   },
-  "conflicts": { "rules": [] },
-  "dominance": { "ladders": {} },
-  "redundancy": { "pairs": [] },
+  "conflicts": {
+    "rules": [
+      { "id": "no_makeup", "whenAll": [{ "fieldId": "foundation", "equals": "none" }], "dropPrefixes": ["makeup.eyes.", "makeup.lips.", "makeup.effects"], "exceptDomains": ["makeup.foundation"] },
+      { "id": "bare_lips", "whenAll": [{ "fieldId": "lip_makeup", "equals": "none" }], "dropDomains": ["makeup.lips.color"] },
+      { "id": "complete_outfit", "whenExists": ["complete_outfit"], "dropPrefixes": ["clothing.upper.", "clothing.lower."] },
+      { "id": "nude_outfit", "whenAll": [{ "fieldId": "complete_outfit", "equals": "nude" }], "dropDomains": ["clothing.legwear", "clothing.footwear", "clothing.accessories"] },
+      { "id": "futa_disabled", "whenAll": [{ "fieldId": "futa_enabled", "notEquals": "on" }], "dropPrefixes": ["body.genital.futa."] }
+    ]
+  },
+  "dominance": {
+    "ladders": {
+      "body.bust.size": ["flat", "small", "medium", "large", "very_large", "huge"],
+      "body.lower.hips": ["narrow", "average", "wide", "very_wide", "childbearing"],
+      "hair.length": ["bald", "buzz", "pixie", "short", "bob", "lob", "shoulder", "mid_back", "long", "very_long", "waist", "hip"],
+      "body.genital.pussy.state": ["closed", "wet", "spread_open", "gaping"],
+      "body.genital.futa.state": ["flaccid", "semi_erect", "fully_erect", "throbbing"]
+    },
+    "resolution": "keep-highest"
+  },
+  "redundancy": {
+    "pairs": [
+      { "winner": "wet skin", "loser": "dewy skin" },
+      { "winner": "smokey eyes", "loser": "smokey eyeshadow" },
+      { "winner": "graphic eyeliner", "loser": "eyeliner" },
+      { "winner": "glowing skin", "loser": "highlighter" }
+    ]
+  },
   "mergeRules": {
     "identity": "{ethnicity} {age}",
-    "hair": "{color}, {length}, {style}"
+    "skin": "{tone}, {detail}",
+    "eyes": "{shape}, {color}",
+    "hair": "{color}, {length}, {style}",
+    "upper": "{color} {style} {type}",
+    "lower": "{color} {style} {type}"
   },
   "emphasisRules": {
     "levels": {
@@ -99,11 +140,10 @@
         "rewriteMap": {
           "freckles": "prominent freckles",
           "beauty moles": "distinct beauty moles",
+          "wet skin": "glistening wet skin",
           "blue eyes": "striking blue eyes",
           "green eyes": "striking green eyes",
-          "full lips": "lush full lips",
-          "curly hair": "defined curly hair",
-          "wet skin": "glistening wet skin"
+          "full lips": "lush full lips"
         }
       }
     }
@@ -116,6 +156,8 @@
     "targetWordsMin": 30,
     "targetWordsMax": 80,
     "softMaxWords": 110,
-    "hardMaxWords": 140
+    "hardMaxWords": 140,
+    "pruneOrder": ["clothing.footwear", "clothing.legwear", "makeup.effects", "clothing.upper.style", "clothing.lower.style", "hair.style", "camera.depth", "lighting.effects"],
+    "neverPrune": ["identity.ethnicity", "identity.age", "body.silhouette", "face.shape", "clothing.complete", "lighting.primary", "camera.framing", "pose.body"]
   }
 }
